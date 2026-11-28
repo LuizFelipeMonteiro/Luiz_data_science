@@ -53,6 +53,36 @@ var CFG = global.LFM_CONFIG;
   ok(msg.indexOf("Tempo de carro: cerca de 11 min") >= 0, "mensagem de 1 entrega mostra o tempo de carro");
   ok(grupo.indexOf("*Total: R$ 126,00* (3 entregas agrupadas)") >= 0, "mensagem com várias entregas: total");
 
+  // ---- Links curtos (coordenadas) ----
+  var casaGoogle = { rua: "Rua A", numero: "500", numeroGoogle: "500", placeId: "ID1", lat: -25.1058912, lon: -50.1569034, cidade: "Ponta Grossa" };
+  var CURTO = "https://maps.google.com/?q=-25.10589,-50.15690";
+  ok(whatsapp.linkMapa(casaGoogle, "coordenadas") === CURTO, "link curto: endereço do Google com o mesmo número");
+  ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numero: "510" }), "coordenadas").indexOf("query=") > 0,
+     "link curto: número trocado à mão → link pelo endereço");
+  ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numeroGoogle: "", numero: "77" }), "coordenadas").indexOf("query=") > 0,
+     "link curto: rua sem número no Google → link pelo endereço");
+  ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numeroGoogle: "", numero: "S/N", ehEstabelecimento: true }), "coordenadas") === CURTO,
+     "link curto: loja/local do Google → coordenadas do local");
+  ok(whatsapp.linkMapa({ rua: "Rua A", numero: "500", lat: -25.1, lon: -50.1, cidade: "Ponta Grossa" }, "coordenadas").indexOf("query=") > 0,
+     "link curto: mapa gratuito (sem Google) → link pelo endereço");
+  ok(whatsapp.linkMapa(casaGoogle, "endereco").indexOf("query=Rua%20A%2C%20500") > 0, 'link: interruptor "endereco" volta o link comprido');
+  var ruaSemNumero = whatsapp.linkMapa(Object.assign({}, casaGoogle, { numeroGoogle: "", numero: "22" }), "endereco");
+  ok(ruaSemNumero.indexOf("query=Rua%20A%2C%2022") > 0 && ruaSemNumero.indexOf("query_place_id") < 0,
+     "link comprido: rua sem número no Google não leva o código da rua (senão o Maps ignora o nº 22)");
+
+  var pedido = { retirada: Object.assign({}, casaGoogle, { rua: "Rua da Loja" }),
+    entregas: [Object.assign({ minutos: 5, valorTexto: "R$ 15,00" }, casaGoogle)], totalTexto: "R$ 15,00", tipo: "entrega avulsa" };
+  var padrao = whatsapp.montarMensagem(pedido, CFG);
+  var blocoRetirada = padrao.split("\n\n")[1];
+  ok(blocoRetirada.indexOf("*Retirada:* Rua da Loja, 500") === 0 && blocoRetirada.indexOf("Mapa:") < 0,
+     "mensagem padrão: retirada com endereço escrito e SEM link");
+  ok(padrao.indexOf("Mapa: " + CURTO) > 0, "mensagem padrão: entrega com link curto");
+  var cfgLigado = copia(CFG); cfgLigado.mensagem.linkMapaRetirada = true;
+  ok(whatsapp.montarMensagem(pedido, cfgLigado).split("\n\n")[1].indexOf("Mapa: " + CURTO) > 0,
+     "interruptor linkMapaRetirada: true → link volta na retirada");
+  var cfgSemSecao = copia(CFG); delete cfgSemSecao.mensagem;
+  ok(whatsapp.montarMensagem(pedido, cfgSemSecao).indexOf("Mapa: " + CURTO) > 0, "config sem a seção mensagem: usa o padrão (curto, sem retirada)");
+
   ok(whatsapp.linkMapa(ent).indexOf("query_place_id=ChIJ123") > 0, "mapa: usa o código do local do Google");
   ok(whatsapp.linkMapa(Object.assign({}, ent, { numero: "100" })).indexOf("query_place_id") < 0, "mapa: número trocado à mão → não usa o código do local");
   ok(whatsapp.linkWhatsApp("+55 (42) 99949-8859", "oi").indexOf("https://wa.me/5542999498859?text=oi") === 0, "link do WhatsApp só com números");

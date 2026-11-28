@@ -42,6 +42,14 @@ O cliente informa a retirada e quantas entregas quiser (até `maxEntregas`, no
   avulsa em cada entrega, mesmo com várias.
 - Entrega fora da cidade segue a regra de fora da cidade, mesmo dentro de um grupo.
 - A mensagem do WhatsApp lista cada entrega (endereço, mapa e valor) e o total.
+- **Links do mapa na mensagem** (`config.js → mensagem`):
+  - `linkMapa: "coordenadas"`: link curto (`https://maps.google.com/?q=lat,lon`) quando o
+    ponto é exato (endereço do Google com o mesmo número, ou loja/local). Rua sem número,
+    número trocado à mão ou mapa gratuito → link pelo endereço escrito, para o GPS achar o número.
+    `"endereco"` volta sempre o link comprido.
+  - `linkMapaRetirada: false`: a retirada vai só com o endereço escrito, sem link.
+    Mude para `true` quando tiver entregadores que não conhecem os clientes
+    (dá para ligar só para um cliente no `parceiros.js`: `ajustes: { mensagem: { linkMapaRetirada: true } }`).
 - **A quilometragem não aparece para o cliente** (nem na tela, nem na mensagem, que ele lê
   antes de enviar), para ele não fazer a conta do preço. Aparece só o tempo de carro.
   Para conferir a km de um pedido, abra o link do mapa da mensagem.

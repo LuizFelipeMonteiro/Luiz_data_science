@@ -18,16 +18,34 @@
     return lugar ? linha + " – " + lugar : linha;
   }
 
-  // Link que abre o endereço no Google Maps / GPS do celular
-  function linkMapa(e) {
+  /*
+   * As coordenadas apontam para a casa/loja certa?
+   *  - Endereço do Google com o MESMO número que o Google achou → sim.
+   *  - Loja/local do Google (sem número) → sim, o ponto é o próprio local.
+   *  - Rua sem número, número trocado à mão ou mapa gratuito → não
+   *    (o ponto seria o meio da rua). Aí o link vai pelo endereço escrito.
+   */
+  function localExato(e) {
+    if (!e.placeId) return false;
+    return e.numeroGoogle ? e.numero === e.numeroGoogle : !!e.ehEstabelecimento;
+  }
+
+  /*
+   * Link que abre o endereço no Google Maps / GPS do celular.
+   *   tipo "coordenadas" → link curto (maps.google.com/?q=lat,lon) quando o ponto é exato
+   *   tipo "endereco"    → link pelo endereço escrito (mais comprido)
+   */
+  function linkMapa(e, tipo) {
+    var exato = localExato(e);
+    if (tipo === "coordenadas" && exato && e.lat != null && e.lon != null) {
+      return "https://maps.google.com/?q=" + e.lat.toFixed(5) + "," + e.lon.toFixed(5);
+    }
     var rua = e.rua || e.titulo;
     var busca = [rua + (e.numero ? ", " + e.numero : ""), e.bairro, e.cidade, "PR"].filter(Boolean).join(", ");
     var link = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(busca);
-    // Endereço vindo do Google: manda também o código do local, para o GPS abrir no ponto exato.
-    // Só se a pessoa não trocou o número que o Google encontrou.
-    if (e.placeId && (!e.numeroGoogle || e.numero === e.numeroGoogle)) {
-      link += "&query_place_id=" + encodeURIComponent(e.placeId);
-    }
+    // Código do local do Google: só quando ele é o lugar exato. (Se for só a RUA,
+    // o Maps abriria a rua e ignoraria o número digitado; aí vai só o texto.)
+    if (exato) link += "&query_place_id=" + encodeURIComponent(e.placeId);
     return link;
   }
 
@@ -37,16 +55,17 @@
     return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso;
   }
 
-  function blocoEndereco(rotulo, e) {
+  // tipoLink: "coordenadas", "endereco" ou null (sem link)
+  function blocoEndereco(rotulo, e, tipoLink) {
     var linhas = ["*" + rotulo + ":* " + enderecoCompleto(e)];
     if (e.complemento) linhas.push("Complemento: " + e.complemento);
-    linhas.push("Mapa: " + linkMapa(e));
+    if (tipoLink) linhas.push("Mapa: " + linkMapa(e, tipoLink));
     return linhas.join("\n");
   }
 
   /**
    * @param {Object} d
-   *   retirada: { titulo, rua, bairro, cidade, nomeLocal, numero, complemento, placeId }
+   *   retirada: { titulo, rua, bairro, cidade, nomeLocal, numero, complemento, placeId, lat, lon }
    *   entregas: [ { (mesmos campos do endereço), minutos, valorTexto, obs } ]   ← uma ou várias
    *   (a quilometragem NÃO vai na mensagem: o cliente lê o texto antes de enviar)
    *   totalTexto, tipo (ex.: "entrega avulsa", "3 entregas agrupadas"),
@@ -56,19 +75,22 @@
   function montarMensagem(d, config) {
     var aCombinar = "(a combinar)";
     var especial = d.cargaEspecial ? "\nCarga especial: sim" : "";
+    // Interruptores do config.js → mensagem (com valores padrão se faltarem)
+    var opcoes = config.mensagem || {};
+    var tipoLink = opcoes.linkMapa === "endereco" ? "endereco" : "coordenadas";
     var partes = [
       "*Pedido de entrega – " + config.empresa.nome + "*" + (d.parceiro ? "\nCliente: " + d.parceiro : ""),
-      blocoEndereco("Retirada", d.retirada),
+      blocoEndereco("Retirada", d.retirada, opcoes.linkMapaRetirada ? tipoLink : null),
     ];
 
     if (d.entregas.length === 1) {
       var e = d.entregas[0];
-      partes.push(blocoEndereco("Entrega", e));
+      partes.push(blocoEndereco("Entrega", e, tipoLink));
       partes.push((e.minutos ? "Tempo de carro: cerca de " + e.minutos + " min\n" : "") +
         "Valor: " + d.totalTexto + (d.tipo ? " (" + d.tipo + ")" : "") + especial);
     } else {
       d.entregas.forEach(function (e, i) {
-        partes.push(blocoEndereco("Entrega " + (i + 1), e) + "\n" +
+        partes.push(blocoEndereco("Entrega " + (i + 1), e, tipoLink) + "\n" +
           "Valor: " + e.valorTexto + (e.obs ? " (" + e.obs + ")" : ""));
       });
       partes.push("*Total: " + d.totalTexto + "*" + (d.tipo ? " (" + d.tipo + ")" : "") + especial);

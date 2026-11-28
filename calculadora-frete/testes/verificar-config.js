@@ -70,6 +70,11 @@
     if (["fixo", "percentual"].indexOf(esp.tipo) < 0) aviso('cargaEspecial.tipo: use "fixo" ou "percentual".');
     if (esp.ativo && !ehNumeroPositivo(esp.valor)) aviso("cargaEspecial.valor: precisa ser um número.");
 
+    // Mensagem do WhatsApp
+    var msg = cfg.mensagem || {};
+    if (["coordenadas", "endereco"].indexOf(msg.linkMapa) < 0) aviso('mensagem.linkMapa: use "coordenadas" ou "endereco".');
+    if (typeof msg.linkMapaRetirada !== "boolean") aviso("mensagem.linkMapaRetirada: use true ou false (sem aspas).");
+
     // Mapas
     if (["google", "gratis"].indexOf(cfg.mapas && cfg.mapas.provedor) < 0) {
       aviso('mapas.provedor: use "google" ou "gratis".');

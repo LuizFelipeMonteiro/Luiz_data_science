@@ -81,6 +81,12 @@ window.LFM_CONFIG = {
     valor: 5.00,                      // R$ 5,00 se "fixo"; ou 20 = 20% se "percentual"
   },
 
+  // ---------- Mensagem do WhatsApp ----------
+  mensagem: {
+    linkMapaRetirada: false,          // true = põe o link do mapa também na retirada (ex.: quando tiver entregadores)
+    linkMapa: "coordenadas",          // "coordenadas" = link curto | "endereco" = link pelo endereço escrito (mais comprido)
+  },
+
   // ---------- Mapas (normalmente não precisa mexer) ----------
   // As chaves ficam no arquivo chave.js.
   mapas: {
