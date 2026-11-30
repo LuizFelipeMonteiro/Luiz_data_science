@@ -41,12 +41,29 @@
       return "https://maps.google.com/?q=" + e.lat.toFixed(5) + "," + e.lon.toFixed(5);
     }
     var rua = e.rua || e.titulo;
-    var busca = [rua + (e.numero ? ", " + e.numero : ""), e.bairro, e.cidade, "PR"].filter(Boolean).join(", ");
-    var link = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(busca);
+    var busca = textoParaLink([rua, e.numero, e.bairro, e.cidade, "PR"].filter(Boolean).join(" "));
+    if (tipo === "coordenadas") {
+      // Sem ponto exato: link curto pela busca do endereço (o Maps acha o número)
+      return "https://maps.google.com/?q=" + busca;
+    }
+    var link = "https://www.google.com/maps/search/?api=1&query=" + busca;
     // Código do local do Google: só quando ele é o lugar exato. (Se for só a RUA,
     // o Maps abriria a rua e ignoraria o número digitado; aí vai só o texto.)
     if (exato) link += "&query_place_id=" + encodeURIComponent(e.placeId);
     return link;
+  }
+
+  /*
+   * Endereço em formato de link LEGÍVEL: sem acento e com "+" no lugar do espaço.
+   * "Rua Octacília Hasselman, 359" → "Rua+Octacilia+Hasselman+359"
+   * (em vez de "Rua%20Octac%C3%ADlia%20Hasselman%2C%20359"). O Google Maps entende igual.
+   */
+  function textoParaLink(texto) {
+    return String(texto)
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")   // tira acentos
+      .replace(/[^A-Za-z0-9]+/g, " ")                        // tira vírgulas, &, # etc.
+      .trim()
+      .replace(/ /g, "+");
   }
 
   function formatarData(iso) {           // "2026-12-05" → "05/12/2026"

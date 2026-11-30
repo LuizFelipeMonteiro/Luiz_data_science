@@ -21,11 +21,25 @@
     tr.falha { background: #fff4f4; }
     tr.falha td:first-child { color: #a11d1d; font-weight: 700; }
     .obs { color: #777; white-space: normal; min-width: 240px; }
+    .mapas { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 12px 16px; margin-bottom: 16px; }
+    .mapas button { font: inherit; font-weight: 600; padding: 10px 14px; border-radius: 8px; border: 0; background: #0f3d6e; color: #fff; cursor: pointer; }
+    .mapas button:disabled { opacity: .6; cursor: default; }
+    .mapas ul { list-style: none; margin: 12px 0 0; padding: 0; }
+    .mapas li { padding: 8px 0; border-top: 1px solid #eee; }
+    .mapas li strong { display: block; }
+    .mapas li.ok strong { color: #17692f; }
+    .mapas li.falha strong { color: #a11d1d; }
+    .mapas small { color: #777; }
   </style>
 </head>
 <body>
   <h1>Conferência da tabela de preços</h1>
   <p>Esta página confere se a calculadora acerta os exemplos. Abra de novo sempre que mudar o <code>config.js</code> ou o <code>parceiros.js</code>.</p>
+  <div class="mapas">
+    <button type="button" id="testar-mapas">Testar conexão com os mapas</button>
+    <small>&nbsp;Confere o Google e o mapa gratuito (plano B) e diz o que fazer se algo estiver errado.</small>
+    <ul id="resultado-mapas"></ul>
+  </div>
   <div id="verificacao" class="resumo"></div>
   <div id="resumo" class="resumo"></div>
   <div class="tabela">
@@ -37,8 +51,10 @@
 
   <script src="config.js"></script>
   <script src="parceiros.js"></script>
+  <script src="chave.js"></script>
   <script src="js/parceiro.js"></script>
   <script src="js/precos.js"></script>
+  <script src="js/mapas.js"></script>
   <script src="testes/casos.js"></script>
   <script src="testes/rodar-testes.js"></script>
   <script src="testes/verificar-config.js"></script>
@@ -56,6 +72,29 @@
         resumo.hidden = true;
         return;
       }
+
+      // Botão "Testar conexão com os mapas"
+      var botao = document.getElementById("testar-mapas");
+      var listaMapas = document.getElementById("resultado-mapas");
+      botao.addEventListener("click", function () {
+        botao.disabled = true;
+        botao.textContent = "Testando…";
+        listaMapas.innerHTML = "";
+        LFM.mapas.diagnosticar(LFM_CONFIG.mapas, { google: window.LFM_CHAVE_GOOGLE, ors: window.LFM_CHAVE_ROTAS })
+          .then(function (resultados) {
+            resultados.forEach(function (r) {
+              var li = document.createElement("li");
+              li.className = r.ok ? "ok" : "falha";
+              var t = document.createElement("strong");
+              t.textContent = (r.ok ? "✓ " : "✗ ") + r.nome;
+              var d = document.createElement("span");
+              d.textContent = r.texto;
+              li.appendChild(t); li.appendChild(d);
+              listaMapas.appendChild(li);
+            });
+          })
+          .then(function () { botao.disabled = false; botao.textContent = "Testar de novo"; });
+      });
 
       // 2) Confere nomes e valores do config.js e do parceiros.js
       var avisos = LFM.verificarConfig(LFM_CONFIG, LFM_PARCEIROS);

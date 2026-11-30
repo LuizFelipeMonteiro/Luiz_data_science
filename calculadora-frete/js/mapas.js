@@ -42,10 +42,51 @@
       if (!r.ok) {
         var e = dados && dados.error;
         var msg = e && (e.message || (typeof e === "string" ? e : ""));
-        throw new Error(nome + " " + r.status + (msg ? ": " + msg : ""));
+        var erro = new Error(nome + " " + r.status + (msg ? ": " + msg : ""));
+        erro.status = r.status;
+        erro.motivo = motivoDoErro(e);      // ex.: "BILLING_DISABLED", "API_KEY_INVALID"
+        throw erro;
       }
       return dados;
     });
+  }
+
+  // O Google manda o motivo do erro em error.details[].reason (ou error.status)
+  function motivoDoErro(e) {
+    if (!e || typeof e !== "object") return "";
+    var comMotivo = (e.details || []).filter(function (d) { return d && d.reason; })[0];
+    return (comMotivo && comMotivo.reason) || e.status || "";
+  }
+
+  /*
+   * Traduz um erro do Google para português, dizendo o que fazer.
+   * Usado no testes.html (botão "Testar conexão com os mapas") e no Console (F12).
+   */
+  function explicarErro(erro, servico) {
+    var m = ((erro && erro.motivo) || "") + " " + ((erro && erro.message) || "");
+    servico = servico || "serviço do Google";
+    if (/API_KEY_INVALID|API key not valid/i.test(m)) {
+      return "A chave do Google no chave.js está errada ou incompleta. Copie de novo em console.cloud.google.com → APIs e serviços → Credenciais e cole entre as aspas.";
+    }
+    if (/BILLING|billing/.test(m)) {
+      return "O faturamento da conta Google está desativado (pode ter sido o reembolso). Em console.cloud.google.com → Faturamento, confira se a conta está ativa e ligada ao projeto LFM Calculadora.";
+    }
+    if (/REFERRER|referer/i.test(m)) {
+      return "A chave do Google está travada para um site (Credenciais → editar chave → Restrições de aplicativo). Para testar no computador, deixe \"Nenhuma\" por enquanto.";
+    }
+    if (/SERVICE_DISABLED|has not been used|it is disabled/i.test(m)) {
+      return "O " + servico + " não está ativado. Ative em console.cloud.google.com → APIs e serviços → Biblioteca.";
+    }
+    if (/API_KEY_SERVICE_BLOCKED|are blocked/i.test(m)) {
+      return "A chave não tem permissão para o " + servico + ". Em Credenciais → editar chave → Restrições de API, marque Places API (New) e Routes API.";
+    }
+    if (/RESOURCE_EXHAUSTED|RATE_LIMIT|quota/i.test(m) || (erro && erro.status === 429)) {
+      return "Passou do limite diário de pedidos ao Google. Amanhã volta sozinho; para aumentar, mude a cota no console do Google.";
+    }
+    if (erro && erro.name === "TypeError") {
+      return "Não foi possível falar com o Google (sem internet, ou o navegador bloqueou o pedido).";
+    }
+    return "O Google recusou o pedido: " + ((erro && erro.message) || "erro desconhecido");
   }
 
   // Identificador de "sessão" do Google: junta as buscas de UM endereço
@@ -271,7 +312,7 @@
       if (usandoReserva) return;
       usandoReserva = true;
       motor.nome = reserva.nome;
-      console.warn("Google indisponível – usando o mapa gratuito.", erro);
+      console.warn("Google indisponível – usando o mapa gratuito. Motivo: " + explicarErro(erro), erro);
     }
     function deveTrocar(erro) {
       if (usandoReserva || (erro && erro.name === "AbortError")) return false;
@@ -320,7 +361,51 @@
     return gratis;
   }
 
+  /*
+   * Diagnóstico (botão "Testar conexão com os mapas" no testes.html).
+   * Faz 1 busca e 1 rota em cada serviço e devolve [{ nome, ok, texto }].
+   * Custo: desprezível (2 pedidos ao Google por clique).
+   */
+  function diagnosticar(cfg, chaves) {
+    var resultados = [];
+    function ok(nome, texto) { resultados.push({ nome: nome, ok: true, texto: texto }); }
+    function falha(nome, texto) { resultados.push({ nome: nome, ok: false, texto: texto }); }
+    var centro = { lat: cfg.centro.lat, lon: cfg.centro.lon };
+    var uepg = { lat: -25.0947, lon: -50.1033 };          // ponto fixo para testar a rota
+    var cadeia = Promise.resolve();
+
+    if (cfg.provedor !== "google") {
+      falha("Google", 'Desligado no config.js (mapas.provedor = "' + cfg.provedor + '"). A calculadora usa só o mapa gratuito.');
+    } else if (!chavePreenchida(chaves.google)) {
+      falha("Google", "Não há chave do Google no chave.js desta pasta. Copie o chave.js que tem a chave (ou cole a chave nele). Sem ela, a calculadora usa o mapa gratuito.");
+    } else {
+      var g = motorGoogle(cfg, chaves.google);
+      cadeia = cadeia
+        .then(function () { return g.buscar("Ponta Grossa", undefined, novaSessao()); })
+        .then(function () { ok("Google – busca de endereços", "Funcionando."); },
+              function (e) { falha("Google – busca de endereços", explicarErro(e, "Places API (New)")); })
+        .then(function () { return g.rota(centro, uepg); })
+        .then(function () { ok("Google – rotas", "Funcionando."); },
+              function (e) { falha("Google – rotas", explicarErro(e, "Routes API")); });
+    }
+
+    var gr = motorGratis(cfg, chaves.ors);
+    return cadeia
+      .then(function () { return gr.buscar("Ponta Grossa"); })
+      .then(function () { ok("Plano B – endereços (OpenStreetMap)", "Funcionando."); },
+            function () { falha("Plano B – endereços (OpenStreetMap)", "Fora do ar ou sem internet."); })
+      .then(function () { return gr.rota(centro, uepg); })
+      .then(function () { ok("Plano B – rotas (OpenRouteService)", "Funcionando."); },
+            function (e) {
+              falha("Plano B – rotas (OpenRouteService)", /sem chave/.test(e.message)
+                ? "Não há chave do OpenRouteService no chave.js desta pasta."
+                : "Recusou o pedido: " + e.message);
+            })
+      .then(function () { return resultados; });
+  }
+
   global.LFM = global.LFM || {};
-  global.LFM.mapas = { criar: criar, mesmaCidade: mesmaCidade, novaSessao: novaSessao, _comReserva: motorComReserva };
+  global.LFM.mapas = { criar: criar, mesmaCidade: mesmaCidade, novaSessao: novaSessao, explicarErro: explicarErro,
+                       diagnosticar: diagnosticar, _comReserva: motorComReserva };
   if (typeof module !== "undefined" && module.exports) module.exports = global.LFM.mapas;
 })(typeof window !== "undefined" ? window : globalThis);

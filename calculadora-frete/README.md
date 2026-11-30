@@ -45,8 +45,9 @@ O cliente informa a retirada e quantas entregas quiser (até `maxEntregas`, no
 - **Links do mapa na mensagem** (`config.js → mensagem`):
   - `linkMapa: "coordenadas"`: link curto (`https://maps.google.com/?q=lat,lon`) quando o
     ponto é exato (endereço do Google com o mesmo número, ou loja/local). Rua sem número,
-    número trocado à mão ou mapa gratuito → link pelo endereço escrito, para o GPS achar o número.
-    `"endereco"` volta sempre o link comprido.
+    número trocado à mão ou mapa gratuito → link curto pelo endereço, legível
+    (`https://maps.google.com/?q=Rua+Ermelino+de+Leao+1234+Olarias+Ponta+Grossa+PR`),
+    para o GPS achar o número. `"endereco"` usa o link oficial do Google com o código do local.
   - `linkMapaRetirada: false`: a retirada vai só com o endereço escrito, sem link.
     Mude para `true` quando tiver entregadores que não conhecem os clientes
     (dá para ligar só para um cliente no `parceiros.js`: `ajustes: { mensagem: { linkMapaRetirada: true } }`).
@@ -94,6 +95,7 @@ coordenadas). Os endereços vão ao Google/OpenStreetMap só para calcular a rot
 ## Testes
 
 - **Preços e config (para o Luiz):** abrir `testes.html` no navegador.
+- **Mapas:** no `testes.html`, botão "Testar conexão com os mapas" (Google e plano B).
 - **Técnicos (para quem mexe no código):** `node testes/tecnicos.js` e
   `node testes/rodar-testes.js`.
 
@@ -123,7 +125,7 @@ coordenadas). Os endereços vão ao Google/OpenStreetMap só para calcular a rot
 | Sintoma | Causa provável |
 |---|---|
 | "Calculadora indisponível no momento" | Erro de digitação no `config.js`/`parceiros.js`: abra o `testes.html` |
-| Sugestões sem "Google Maps" no rodapé | Chave do Google ausente no `chave.js`, ou Google falhou e o plano B assumiu (F12 → Console mostra o motivo) |
+| Sugestões com "© OpenStreetMap" no rodapé, lojas não aparecem, link do mapa pelo endereço | O Google não está funcionando e o plano B assumiu. Abra o `testes.html` → **"Testar conexão com os mapas"**: ele diz o motivo (chave ausente, faturamento pausado, chave travada, serviço desativado, limite diário) e o que fazer |
 | "Não conseguimos calcular a distância" | Sem internet, ou `chave.js` ausente (ZIP do GitHub não traz as chaves) |
 | Funciona no computador e não no site publicado | Chave do Google travada para outro endereço (ver Etapa 6) |
 

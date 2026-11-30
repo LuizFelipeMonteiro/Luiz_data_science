@@ -57,17 +57,20 @@ var CFG = global.LFM_CONFIG;
   var casaGoogle = { rua: "Rua A", numero: "500", numeroGoogle: "500", placeId: "ID1", lat: -25.1058912, lon: -50.1569034, cidade: "Ponta Grossa" };
   var CURTO = "https://maps.google.com/?q=-25.10589,-50.15690";
   ok(whatsapp.linkMapa(casaGoogle, "coordenadas") === CURTO, "link curto: endereço do Google com o mesmo número");
-  ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numero: "510" }), "coordenadas").indexOf("query=") > 0,
-     "link curto: número trocado à mão → link pelo endereço");
-  ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numeroGoogle: "", numero: "77" }), "coordenadas").indexOf("query=") > 0,
-     "link curto: rua sem número no Google → link pelo endereço");
+  ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numero: "510" }), "coordenadas") === "https://maps.google.com/?q=Rua+A+510+Ponta+Grossa+PR",
+     "link curto: número trocado à mão → link curto pelo endereço");
+  ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numeroGoogle: "", numero: "77" }), "coordenadas") === "https://maps.google.com/?q=Rua+A+77+Ponta+Grossa+PR",
+     "link curto: rua sem número no Google → link curto pelo endereço");
   ok(whatsapp.linkMapa(Object.assign({}, casaGoogle, { numeroGoogle: "", numero: "S/N", ehEstabelecimento: true }), "coordenadas") === CURTO,
      "link curto: loja/local do Google → coordenadas do local");
-  ok(whatsapp.linkMapa({ rua: "Rua A", numero: "500", lat: -25.1, lon: -50.1, cidade: "Ponta Grossa" }, "coordenadas").indexOf("query=") > 0,
-     "link curto: mapa gratuito (sem Google) → link pelo endereço");
-  ok(whatsapp.linkMapa(casaGoogle, "endereco").indexOf("query=Rua%20A%2C%20500") > 0, 'link: interruptor "endereco" volta o link comprido');
+  ok(whatsapp.linkMapa({ rua: "Rua A", numero: "500", lat: -25.1, lon: -50.1, cidade: "Ponta Grossa" }, "coordenadas") === "https://maps.google.com/?q=Rua+A+500+Ponta+Grossa+PR",
+     "link curto: mapa gratuito (sem Google) → link curto pelo endereço");
+  var legivel = whatsapp.linkMapa({ rua: "Rua Octacília Hasselman de Oliveira", numero: "359", bairro: "Jardim Carvalho", cidade: "Ponta Grossa", nomeLocal: "Track&Field" }, "coordenadas");
+  ok(legivel === "https://maps.google.com/?q=Rua+Octacilia+Hasselman+de+Oliveira+359+Jardim+Carvalho+Ponta+Grossa+PR",
+     "link pelo endereço legível: sem acento, sem %20, com +");
+  ok(whatsapp.linkMapa(casaGoogle, "endereco").indexOf("/maps/search/?api=1&query=Rua+A+500") > 0, 'link: interruptor "endereco" volta o link do Google com o código do local');
   var ruaSemNumero = whatsapp.linkMapa(Object.assign({}, casaGoogle, { numeroGoogle: "", numero: "22" }), "endereco");
-  ok(ruaSemNumero.indexOf("query=Rua%20A%2C%2022") > 0 && ruaSemNumero.indexOf("query_place_id") < 0,
+  ok(ruaSemNumero.indexOf("query=Rua+A+22") > 0 && ruaSemNumero.indexOf("query_place_id") < 0,
      "link comprido: rua sem número no Google não leva o código da rua (senão o Maps ignora o nº 22)");
 
   var pedido = { retirada: Object.assign({}, casaGoogle, { rua: "Rua da Loja" }),
@@ -138,6 +141,18 @@ var CFG = global.LFM_CONFIG;
   ok(/valorMinimoEntraga/.test(texto), "verificação: pega erro de digitação no parceiro");
   ok(/"Avulsa" não existe/.test(texto), "verificação: pega modalidade com nome errado");
   ok(/letras minúsculas/.test(texto), "verificação: pega código de parceiro com espaço/maiúscula");
+})();
+
+// ---------------- Erros do Google explicados em português ----------------
+(function () {
+  function erro(motivo, msg, status) { var e = new Error(msg || ""); e.motivo = motivo; e.status = status; return e; }
+  var x = mapas.explicarErro;
+  ok(/chave do Google no chave.js está errada/.test(x(erro("API_KEY_INVALID", "API key not valid"))), "erro Google: chave inválida");
+  ok(/faturamento/.test(x(erro("BILLING_DISABLED", "This API method requires billing to be enabled"))), "erro Google: faturamento desativado (reembolso)");
+  ok(/travada para um site/.test(x(erro("API_KEY_HTTP_REFERRER_BLOCKED", "Requests from referer <empty> are blocked."))), "erro Google: chave travada para site");
+  ok(/Routes API não está ativado/.test(x(erro("SERVICE_DISABLED", "Routes API has not been used in project"), "Routes API")), "erro Google: serviço não ativado");
+  ok(/não tem permissão/.test(x(erro("API_KEY_SERVICE_BLOCKED", "Requests to this API ... are blocked."))), "erro Google: chave sem permissão para o serviço");
+  ok(/limite diário/.test(x(erro("RESOURCE_EXHAUSTED", "Quota exceeded", 429))), "erro Google: passou do limite diário");
 })();
 
 // ---------------- Plano B dos mapas (com motores de mentira) ----------------
