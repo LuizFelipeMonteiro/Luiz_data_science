@@ -92,8 +92,12 @@ window.LFM_CONFIG = {
   mapas: {
     // "google" = endereço com número da casa (precisa da chave do Google no chave.js)
     // "gratis" = OpenStreetMap, sem número da casa
-    // Se escolher "google" e a chave não estiver lá, usa o gratuito automaticamente.
     provedor: "google",
+
+    // Plano B: se o Google falhar, usar o mapa gratuito (sem número da casa e sem lojas)?
+    // false = NÃO usa: mostra um aviso e um botão para o cliente chamar a LFM no WhatsApp.
+    // true  = usa o mapa gratuito no lugar do Google, sem avisar.
+    planoB: false,
 
     centro: { lat: -25.0945, lon: -50.1633 },   // centro de Ponta Grossa: sugestões próximas aparecem primeiro
     lembrarRetirada: true,                      // o celular de quem usa lembra o último endereço de retirada

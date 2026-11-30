@@ -143,6 +143,21 @@ var CFG = global.LFM_CONFIG;
   ok(/letras minúsculas/.test(texto), "verificação: pega código de parceiro com espaço/maiúscula");
 })();
 
+// ---------------- Interruptor do plano B (config.js → mapas.planoB) ----------------
+async function testesInterruptor() {
+  var erroOriginal = console.error, avisoOriginal = console.warn;
+  console.error = function () {}; console.warn = function () {};     // avisos esperados aqui
+  function cfgMapas(mudancas) { return Object.assign(copia(CFG.mapas), mudancas); }
+  var semChave = mapas.criar(cfgMapas({ planoB: false }), { google: "COLE_SUA_CHAVE_GOOGLE_AQUI", ors: "x" });
+  var e = await semChave.buscar("Rua A").catch(function (x) { return x; });
+  ok(semChave.nome === "google" && e && e.semChave, "plano B desligado + sem chave do Google → erro claro (não usa o gratuito)");
+  ok(mapas.criar(cfgMapas({ planoB: true }), { google: "", ors: "x" }).nome === "gratis", "plano B ligado + sem chave → mapa gratuito");
+  ok(mapas.criar(cfgMapas({ planoB: false }), { google: "CHAVE-DE-TESTE-1234567890", ors: "x" }).nome === "google", "plano B desligado + com chave → só Google");
+  ok(mapas.criar(cfgMapas({ provedor: "gratis" }), { google: "CHAVE-DE-TESTE-1234567890", ors: "x" }).nome === "gratis", 'provedor "gratis" → só o mapa gratuito');
+  ok(CFG.mapas.planoB === false, "config atual: plano B desligado (decisão do Luiz)");
+  console.error = erroOriginal; console.warn = avisoOriginal;
+}
+
 // ---------------- Erros do Google explicados em português ----------------
 (function () {
   function erro(motivo, msg, status) { var e = new Error(msg || ""); e.motivo = motivo; e.status = status; return e; }
@@ -211,7 +226,7 @@ async function testesPlanoB() {
   ok(e && e.digitarDeNovo && m.nome === "gratis", "plano B: detalhe do Google falha → pede para digitar de novo (já no gratuito)");
 }
 
-testesPlanoB().then(function () {
+testesInterruptor().then(testesPlanoB).then(function () {
   console.log("\n" + (total - falhas) + "/" + total + " testes técnicos passaram");
   process.exit(falhas ? 1 : 0);
 });

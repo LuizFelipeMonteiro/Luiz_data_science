@@ -1,7 +1,8 @@
 /*
  * Campo de endereço com sugestões enquanto a pessoa digita.
  *
- * Uso: LFM.autocompletar(campoInput, { buscar: fn(texto, sinal), aoEscolher: fn(item|null) })
+ * Uso: LFM.autocompletar(campoInput, { buscar: fn(texto, sinal), aoEscolher: fn(item|null),
+ *        mensagemErro (opcional), aoErro: fn(erro) (opcional), rodape (opcional) })
  * Reaproveitável depois no agendamento.
  */
 (function (global) {
@@ -84,7 +85,9 @@
         opcoes.buscar(texto, controle.signal)
           .then(function (res) { itens = res; ativo = -1; desenhar(); })
           .catch(function (e) {
-            if (e.name !== "AbortError") mostrarMensagem("Não foi possível buscar agora. Verifique a internet.");
+            if (e.name === "AbortError") return;
+            mostrarMensagem(opcoes.mensagemErro || "Não foi possível buscar agora. Verifique a internet.");
+            if (opcoes.aoErro) opcoes.aoErro(e);
           });
       }, espera);
     });

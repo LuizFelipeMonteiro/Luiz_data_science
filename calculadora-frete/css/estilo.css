@@ -221,3 +221,12 @@ input[type="date"], input[type="time"] { min-height: 46px; background: #fff; col
 .lista-valores li span:first-child { color: var(--cor-suave); }
 .lista-valores li span:last-child { white-space: nowrap; flex-shrink: 0; font-weight: 600; }
 .lista-valores[hidden] { display: none; }
+
+/* ---------- Quando o mapa não responde: botão para chamar no WhatsApp ---------- */
+.botao-contato {
+  display: inline-block; margin-top: 10px;
+  padding: 10px 16px; border-radius: 10px;
+  border: 1.5px solid #1f8f4e; color: #1f8f4e;
+  font-weight: 700; text-decoration: none;
+}
+.botao-contato[hidden] { display: none; }

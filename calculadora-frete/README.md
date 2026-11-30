@@ -77,8 +77,10 @@ mensagem). Sem `?parceiro=` vale a tabela padrão.
 
 - `config.js → mapas.provedor`: `"google"` (endereço com número da casa) ou
   `"gratis"` (OpenStreetMap, sem número da casa).
-- **Plano B automático:** se o Google falhar (conta pausada, limite diário,
-  fora do ar), a página passa sozinha para o mapa gratuito.
+- **Plano B (`mapas.planoB`), hoje DESLIGADO (decisão do Luiz, 30/11/2026):** se o Google
+  falhar (chave ausente, conta pausada, limite diário, fora do ar), o cliente vê
+  "Não conseguimos buscar endereços agora" e um botão **"Chamar a LFM no WhatsApp"**.
+  Com `planoB: true`, a página passaria sozinha para o mapa gratuito (sem número da casa e sem lojas).
 - **Custo:** hospedagem grátis; Google dentro da cota grátis no volume atual
   (busca com "sessão", detalhe só com campos básicos, rota sem trânsito).
   O período de teste do Google termina por volta de **26/02/2027**: ativar a
@@ -125,7 +127,7 @@ coordenadas). Os endereços vão ao Google/OpenStreetMap só para calcular a rot
 | Sintoma | Causa provável |
 |---|---|
 | "Calculadora indisponível no momento" | Erro de digitação no `config.js`/`parceiros.js`: abra o `testes.html` |
-| Sugestões com "© OpenStreetMap" no rodapé, lojas não aparecem, link do mapa pelo endereço | O Google não está funcionando e o plano B assumiu. Abra o `testes.html` → **"Testar conexão com os mapas"**: ele diz o motivo (chave ausente, faturamento pausado, chave travada, serviço desativado, limite diário) e o que fazer |
+| "Não conseguimos buscar endereços agora" (ou, com plano B ligado, "© OpenStreetMap" no rodapé e lojas sumindo) | O Google não está funcionando. Abra o `testes.html` → **"Testar conexão com os mapas"**: ele diz o motivo (chave ausente, faturamento pausado, chave travada, serviço desativado, limite diário) e o que fazer |
 | "Não conseguimos calcular a distância" | Sem internet, ou `chave.js` ausente (ZIP do GitHub não traz as chaves) |
 | Funciona no computador e não no site publicado | Chave do Google travada para outro endereço (ver Etapa 6) |
 

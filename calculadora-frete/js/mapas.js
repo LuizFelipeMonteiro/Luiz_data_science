@@ -6,7 +6,7 @@
  *   - gratis  → Photon/OpenStreetMap (endereço) + OpenRouteService (distância)
  *
  * Qual usar fica em config.js → mapas.provedor.
- * Se a chave do Google não estiver no chave.js, usa o gratuito sozinho.
+ * O plano B (gratuito quando o Google falha) é o interruptor mapas.planoB.
  *
  * Cada motor tem:
  *   buscar(texto, sinal, sessao)  → sugestões enquanto a pessoa digita
@@ -352,13 +352,45 @@
     return motor;
   }
 
-  function criar(cfg, chaves) {
-    var gratis = motorGratis(cfg, chaves.ors);
-    if (cfg.provedor === "google") {
-      if (chavePreenchida(chaves.google)) return motorComReserva(motorGoogle(cfg, chaves.google), gratis);
-      console.warn("Chave do Google não encontrada no chave.js – usando o mapa gratuito.");
+  /*
+   * Só Google (plano B desligado): se o Google recusar, o erro segue para a tela
+   * (que mostra o botão do WhatsApp) e o Console (F12) explica o motivo.
+   */
+  function motorSoGoogle(google) {
+    function avisar(erro) {
+      if (!(erro && erro.name === "AbortError")) console.error("Google recusou: " + explicarErro(erro), erro);
+      throw erro;
     }
-    return gratis;
+    return {
+      nome: "google",
+      buscar: function (texto, sinal, sessao) { return google.buscar(texto, sinal, sessao).catch(avisar); },
+      detalhar: function (item, sessao) { return google.detalhar(item, sessao).catch(avisar); },
+      rota: function (origem, destino) { return google.rota(origem, destino).catch(avisar); },
+    };
+  }
+
+  // Sem chave do Google e sem plano B: tudo falha com um motivo claro
+  function motorIndisponivel(motivo) {
+    function falhar() { var e = new Error(motivo); e.semChave = true; return Promise.reject(e); }
+    return { nome: "google", buscar: falhar, detalhar: falhar, rota: falhar };
+  }
+
+  function criar(cfg, chaves) {
+    if (cfg.provedor !== "google") return motorGratis(cfg, chaves.ors);   // escolheu só o mapa gratuito
+    var temChave = chavePreenchida(chaves.google);
+
+    if (cfg.planoB) {
+      var gratis = motorGratis(cfg, chaves.ors);
+      if (temChave) return motorComReserva(motorGoogle(cfg, chaves.google), gratis);
+      console.warn("Chave do Google não encontrada no chave.js – usando o mapa gratuito.");
+      return gratis;
+    }
+
+    if (!temChave) {
+      console.error("Chave do Google não encontrada no chave.js – a busca de endereços não vai funcionar.");
+      return motorIndisponivel("Não há chave do Google no chave.js.");
+    }
+    return motorSoGoogle(motorGoogle(cfg, chaves.google));
   }
 
   /*
@@ -377,7 +409,8 @@
     if (cfg.provedor !== "google") {
       falha("Google", 'Desligado no config.js (mapas.provedor = "' + cfg.provedor + '"). A calculadora usa só o mapa gratuito.');
     } else if (!chavePreenchida(chaves.google)) {
-      falha("Google", "Não há chave do Google no chave.js desta pasta. Copie o chave.js que tem a chave (ou cole a chave nele). Sem ela, a calculadora usa o mapa gratuito.");
+      falha("Google", "Não há chave do Google no chave.js desta pasta. Copie o chave.js que tem a chave (ou cole a chave nele). " +
+        (cfg.planoB ? "Sem ela, a calculadora usa o mapa gratuito." : "Sem ela, a calculadora não busca endereços (o cliente vê o botão do WhatsApp)."));
     } else {
       var g = motorGoogle(cfg, chaves.google);
       cadeia = cadeia
@@ -387,6 +420,14 @@
         .then(function () { return g.rota(centro, uepg); })
         .then(function () { ok("Google – rotas", "Funcionando."); },
               function (e) { falha("Google – rotas", explicarErro(e, "Routes API")); });
+    }
+
+    if (!cfg.planoB) {
+      return cadeia.then(function () {
+        resultados.push({ nome: "Plano B (mapa gratuito)", ok: true,
+          texto: "Desligado no config.js (mapas.planoB = false). Se o Google falhar, o cliente vê um botão para chamar no WhatsApp." });
+        return resultados;
+      });
     }
 
     var gr = motorGratis(cfg, chaves.ors);
@@ -405,7 +446,7 @@
   }
 
   global.LFM = global.LFM || {};
-  global.LFM.mapas = { criar: criar, mesmaCidade: mesmaCidade, novaSessao: novaSessao, explicarErro: explicarErro,
+  global.LFM.mapas = { criar: criar, mesmaCidade: mesmaCidade, novaSessao: novaSessao, explicarErro: explicarErro, chavePreenchida: chavePreenchida,
                        diagnosticar: diagnosticar, _comReserva: motorComReserva };
   if (typeof module !== "undefined" && module.exports) module.exports = global.LFM.mapas;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -116,6 +116,10 @@
       buscar: function (texto, sinal) { return motor.buscar(texto, sinal, sessao); },
       // crédito obrigatório de quem fornece os endereços
       rodape: function () { return motor.nome === "google" ? "Google Maps" : "© OpenStreetMap"; },
+      mensagemErro: "Não conseguimos buscar endereços agora. Chame a LFM no WhatsApp (botão abaixo).",
+      aoErro: function () {
+        mostrar("erro", "Não conseguimos buscar endereços agora. Chame a LFM no WhatsApp e passamos o valor por lá.");
+      },
       aoEscolher: function (item) {
         var minhaVersao = ++versao;
         if (!item) { aoDefinir(null, false); return; }
@@ -343,6 +347,7 @@
       : "Escolha a retirada e a entrega para ver o valor.";
     el("resultado-cheio").hidden = qual !== "valor";
     el("erro").hidden = qual !== "erro";
+    el("erro-contato").hidden = qual !== "erro";
     if (qual === "erro") el("erro").textContent = mensagem;
     if (qual !== "valor") estado.pedido = null;
     el("agendar").hidden = qual !== "valor";
@@ -426,6 +431,12 @@
     faltando[0].campo.focus();
   }
 
+  // Botão "Chamar a LFM no WhatsApp", para quando o mapa não responde
+  function montarContato() {
+    var texto = "Olá! Quero fazer um pedido de entrega" + (config.parceiroNome ? " (" + config.parceiroNome + ")" : "") + ".";
+    el("erro-contato").href = whatsapp.linkWhatsApp(config.empresa.whatsapp, texto);
+  }
+
   function montarAgendar() {
     // Não deixa escolher data no passado
     var hoje = new Date();
@@ -444,6 +455,7 @@
   montarCargaEspecial();
   montarDicaEntregas();
   montarAgendar();
+  montarContato();
   adicionarEntrega(false);          // começa com uma entrega
   montarRetirada();                 // depois das entregas: a retirada lembrada já pode calcular
   el("adicionar-entrega").addEventListener("click", function () { adicionarEntrega(true); });

@@ -76,6 +76,7 @@
     if (typeof msg.linkMapaRetirada !== "boolean") aviso("mensagem.linkMapaRetirada: use true ou false (sem aspas).");
 
     // Mapas
+    if (cfg.mapas && typeof cfg.mapas.planoB !== "boolean") aviso("mapas.planoB: use true ou false (sem aspas).");
     if (["google", "gratis"].indexOf(cfg.mapas && cfg.mapas.provedor) < 0) {
       aviso('mapas.provedor: use "google" ou "gratis".');
     }
