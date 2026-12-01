@@ -86,7 +86,15 @@
     if (erro && erro.name === "TypeError") {
       return "Não foi possível falar com o Google (sem internet, ou o navegador bloqueou o pedido).";
     }
-    return "O Google recusou o pedido: " + ((erro && erro.message) || "erro desconhecido");
+    // Permissão negada sem motivo específico: problema na conta/projeto, não num serviço só
+    if (/PERMISSION_DENIED|caller does not have permission/i.test(m)) {
+      return "O Google negou permissão para a conta inteira (busca e rotas). Quase sempre é o FATURAMENTO: " +
+        "a conta de faturamento foi encerrada ou suspensa (por exemplo, depois de um reembolso) ou o projeto ficou sem conta ligada. " +
+        "Confira em console.cloud.google.com → Faturamento e veja se chegou e-mail do Google Cloud. " +
+        "Se o faturamento estiver ativo, confira a chave em APIs e serviços → Credenciais.";
+    }
+    return "O Google recusou o pedido: " + ((erro && erro.message) || "erro desconhecido") +
+      (erro && erro.motivo ? " (código: " + erro.motivo + ")" : "");
   }
 
   // Identificador de "sessão" do Google: junta as buscas de UM endereço

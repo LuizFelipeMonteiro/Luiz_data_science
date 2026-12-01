@@ -168,6 +168,9 @@ async function testesInterruptor() {
   ok(/Routes API não está ativado/.test(x(erro("SERVICE_DISABLED", "Routes API has not been used in project"), "Routes API")), "erro Google: serviço não ativado");
   ok(/não tem permissão/.test(x(erro("API_KEY_SERVICE_BLOCKED", "Requests to this API ... are blocked."))), "erro Google: chave sem permissão para o serviço");
   ok(/limite diário/.test(x(erro("RESOURCE_EXHAUSTED", "Quota exceeded", 429))), "erro Google: passou do limite diário");
+  ok(/FATURAMENTO/.test(x(erro("PERMISSION_DENIED", "busca Google 403: The caller does not have permission", 403))),
+     "erro Google: permissão negada para a conta (caso do Luiz em 01/12) aponta o faturamento");
+  ok(/código: ALGO_NOVO/.test(x(erro("ALGO_NOVO", "erro estranho", 500))), "erro Google desconhecido mostra o código");
 })();
 
 // ---------------- Plano B dos mapas (com motores de mentira) ----------------
