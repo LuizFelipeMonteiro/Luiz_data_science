@@ -93,6 +93,8 @@
 
   // Motor de mapas: Google ou gratuito (ver config.js → mapas.provedor)
   var motor = mapas.criar(config.mapas, { google: window.LFM_CHAVE_GOOGLE, ors: window.LFM_CHAVE_ROTAS });
+  // No mapa gratuito as lojas quase não aparecem: o campo pede o nome da rua
+  var textoCampoEndereco = motor.nome === "google" ? "Digite a rua ou o local" : "Digite o nome da rua";
 
   /*
    * Liga um campo de endereço ao motor de mapas.
@@ -181,6 +183,7 @@
   }
 
   function montarRetirada() {
+    el("retirada").placeholder = textoCampoEndereco;
     var campo = campoEndereco(el("retirada"), el("retirada-numero"), function (item, restaurado) {
       estado.retirada = item;
       if (!restaurado) salvarRetirada();
@@ -220,6 +223,7 @@
       },
     };
     e.el.endereco.id = id;
+    e.el.endereco.placeholder = textoCampoEndereco;
     e.el.numero.id = id + "-numero";
     e.el.complemento.id = id + "-complemento";
     e.el.titulo.htmlFor = id;

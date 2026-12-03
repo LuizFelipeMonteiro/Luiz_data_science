@@ -75,17 +75,27 @@ mensagem). Sem `?parceiro=` vale a tabela padrão.
 
 ## Mapas e custos
 
-- `config.js → mapas.provedor`: `"google"` (endereço com número da casa) ou
-  `"gratis"` (OpenStreetMap, sem número da casa).
-- **Plano B (`mapas.planoB`), hoje DESLIGADO (decisão do Luiz, 30/11/2026):** se o Google
-  falhar (chave ausente, conta pausada, limite diário, fora do ar), o cliente vê
-  "Não conseguimos buscar endereços agora" e um botão **"Chamar a LFM no WhatsApp"**.
-  Com `planoB: true`, a página passaria sozinha para o mapa gratuito (sem número da casa e sem lojas).
-- **Custo:** hospedagem grátis; Google dentro da cota grátis no volume atual
-  (busca com "sessão", detalhe só com campos básicos, rota sem trânsito).
-  O período de teste do Google termina por volta de **26/02/2027**: ativar a
-  conta paga ou trocar `provedor` para `"gratis"`.
-- O limite de 300/dia conta cada busca enquanto a pessoa digita. Com muitos
+**Modo atual (fase de testes, desde 03/12/2026): `mapas.provedor = "gratis"`.**
+
+| Modo | Busca de endereços | Lojas | Número da casa | Custo |
+|---|---|---|---|---|
+| `"gratis"` (hoje) | Photon (OpenStreetMap); se cair, busca reserva do OpenRouteService | quase nunca | a pessoa digita | R$ 0 |
+| `"google"` (lançamento) | Google Places | sim | o Google preenche | cota grátis mensal; exige ativação |
+
+- No modo gratuito, a busca reserva (OpenRouteService) acha ruas pelo nome e tira sozinha o
+  número digitado no fim ("Rua X 500" → "Rua X"). A distância vai até um ponto da rua, então
+  pode variar algumas centenas de metros.
+- **Para ligar o Google no lançamento:**
+  1. Google Cloud → Faturamento → **"Pagar agora"** (pagamento único de ativação de R$ 170,
+     que vira saldo; não pedir reembolso, senão o serviço é desativado de novo).
+  2. Colar a chave do Google no `chave.js` (de preferência uma chave nova, travada no
+     endereço do site).
+  3. No `config.js`, trocar `provedor: "gratis"` por `provedor: "google"`.
+  4. Abrir o `testes.html` → "Testar conexão com os mapas" → tudo ✓ → publicar.
+- **Plano B (`mapas.planoB`), DESLIGADO (decisão do Luiz, 30/11/2026):** no modo Google, se o
+  Google falhar, o cliente vê "Não conseguimos buscar endereços agora" e o botão
+  **"Chamar a LFM no WhatsApp"** (sem passar para o mapa gratuito).
+- O limite de 300 pedidos/dia no Google conta cada busca enquanto a pessoa digita. Com muitos
   parceiros, aumente o limite no console do Google.
 
 ## Privacidade

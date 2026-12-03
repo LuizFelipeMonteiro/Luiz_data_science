@@ -236,7 +236,7 @@
       return partes.join(" · ");
     }
 
-    function buscar(texto, sinal) {
+    function buscarPhoton(texto, sinal) {
       var url = new URL(gr.buscaUrl);
       url.searchParams.set("q", texto);
       url.searchParams.set("lat", cfg.centro.lat);
@@ -279,7 +279,70 @@
         });
     }
 
-    // A sugestão do Photon já vem completa
+    // Busca RESERVA (OpenRouteService), usada quando o Photon não responde.
+    // Acha ruas pelo nome e alguns locais; não aceita o número no texto, então ele é tirado.
+    function buscarReserva(texto, sinal) {
+      if (!chaveOrs) return Promise.reject(new Error("sem chave de rotas (arquivo chave.js)"));
+      var semNumero = texto.replace(/[,\s]+\d+[a-zA-Z]?\s*$/, "").trim() || texto;
+      var url = new URL(gr.buscaReservaUrl);
+      url.searchParams.set("api_key", chaveOrs);
+      url.searchParams.set("text", semNumero);
+      url.searchParams.set("focus.point.lat", cfg.centro.lat);
+      url.searchParams.set("focus.point.lon", cfg.centro.lon);
+      url.searchParams.set("boundary.country", "BRA");
+      url.searchParams.set("boundary.rect.min_lon", gr.regiao[0]);
+      url.searchParams.set("boundary.rect.min_lat", gr.regiao[1]);
+      url.searchParams.set("boundary.rect.max_lon", gr.regiao[2]);
+      url.searchParams.set("boundary.rect.max_lat", gr.regiao[3]);
+      url.searchParams.set("size", 6);
+
+      return fetch(url, { signal: sinal })
+        .then(function (r) { return lerJson(r, "busca reserva"); })
+        .then(function (dados) {
+          var vistos = {};
+          return (dados.features || [])
+            .map(function (f) {
+              var p = f.properties;
+              var cidade = p.locality || p.localadmin || (p.layer === "locality" ? p.name : "") || p.county || "";
+              var ehRua = p.layer === "street";
+              var ehEndereco = p.layer === "address";
+              var rua = ehRua ? p.name : (p.street || "");
+              var sub = [];
+              if (!ehRua && !ehEndereco && p.street) sub.push(p.street + (p.housenumber ? ", " + p.housenumber : ""));
+              if (p.neighbourhood) sub.push(p.neighbourhood);
+              if (cidade && cidade !== p.name) sub.push(cidade);
+              return {
+                titulo: ehEndereco ? rua + (p.housenumber ? ", " + p.housenumber : "") : p.name,
+                subtitulo: sub.join(" · "),
+                rua: rua,
+                numero: p.housenumber || "",
+                nomeLocal: !ehRua && !ehEndereco && p.layer !== "locality" ? p.name : "",
+                bairro: p.neighbourhood || "",
+                cidade: cidade,
+                lat: f.geometry.coordinates[1],
+                lon: f.geometry.coordinates[0],
+              };
+            })
+            .filter(function (s) {
+              var k = s.titulo + "|" + s.subtitulo;
+              if (!s.titulo || vistos[k]) return false;
+              vistos[k] = true;
+              return true;
+            })
+            .slice(0, 5);
+        });
+    }
+
+    // Photon primeiro; se ele não responder, a busca reserva assume
+    function buscar(texto, sinal) {
+      return buscarPhoton(texto, sinal).catch(function (erro) {
+        if (erro && erro.name === "AbortError") throw erro;
+        console.warn("Photon (busca de endereços gratuita) não respondeu – usando a busca reserva do OpenRouteService.", erro);
+        return buscarReserva(texto, sinal);
+      });
+    }
+
+    // A sugestão do mapa gratuito já vem completa
     function detalhar(item) { return Promise.resolve(item); }
 
     function rota(origem, destino) {
@@ -296,7 +359,8 @@
         });
     }
 
-    return { nome: "gratis", buscar: buscar, detalhar: detalhar, rota: rota };
+    return { nome: "gratis", buscar: buscar, detalhar: detalhar, rota: rota,
+             _buscarPhoton: buscarPhoton, _buscarReserva: buscarReserva };   // separados, para o diagnóstico
   }
 
   // ============================================================
@@ -413,9 +477,12 @@
     var centro = { lat: cfg.centro.lat, lon: cfg.centro.lon };
     var uepg = { lat: -25.0947, lon: -50.1033 };          // ponto fixo para testar a rota
     var cadeia = Promise.resolve();
+    var soGratis = cfg.provedor !== "google";
 
-    if (cfg.provedor !== "google") {
-      falha("Google", 'Desligado no config.js (mapas.provedor = "' + cfg.provedor + '"). A calculadora usa só o mapa gratuito.');
+    // ---- Google ----
+    if (soGratis) {
+      ok("Google", 'Desligado de propósito no config.js (mapas.provedor = "' + cfg.provedor + '"). ' +
+        'Para ligar: pague a ativação no Google, coloque a chave no chave.js e troque para "google".');
     } else if (!chavePreenchida(chaves.google)) {
       falha("Google", "Não há chave do Google no chave.js desta pasta. Copie o chave.js que tem a chave (ou cole a chave nele). " +
         (cfg.planoB ? "Sem ela, a calculadora usa o mapa gratuito." : "Sem ela, a calculadora não busca endereços (o cliente vê o botão do WhatsApp)."));
@@ -430,25 +497,39 @@
               function (e) { falha("Google – rotas", explicarErro(e, "Routes API")); });
     }
 
-    if (!cfg.planoB) {
+    // ---- Mapa gratuito: é o principal (provedor "gratis") ou o plano B ----
+    if (!soGratis && !cfg.planoB) {
       return cadeia.then(function () {
-        resultados.push({ nome: "Plano B (mapa gratuito)", ok: true,
-          texto: "Desligado no config.js (mapas.planoB = false). Se o Google falhar, o cliente vê um botão para chamar no WhatsApp." });
+        ok("Plano B (mapa gratuito)", "Desligado no config.js (mapas.planoB = false). Se o Google falhar, o cliente vê um botão para chamar no WhatsApp.");
         return resultados;
       });
     }
-
+    var rotulo = soGratis ? "Mapa gratuito" : "Plano B";
     var gr = motorGratis(cfg, chaves.ors);
     return cadeia
-      .then(function () { return gr.buscar("Ponta Grossa"); })
-      .then(function () { ok("Plano B – endereços (OpenStreetMap)", "Funcionando."); },
-            function () { falha("Plano B – endereços (OpenStreetMap)", "Fora do ar ou sem internet."); })
-      .then(function () { return gr.rota(centro, uepg); })
-      .then(function () { ok("Plano B – rotas (OpenRouteService)", "Funcionando."); },
+      .then(function () { return gr._buscarPhoton("Ponta Grossa"); })
+      .then(function () { ok(rotulo + " – endereços (Photon)", "Funcionando."); },
+            function () { falha(rotulo + " – endereços (Photon)", "Não respondeu (fora do ar ou sem internet). A calculadora usa a busca reserva abaixo, que acha ruas pelo nome, mas não lojas."); })
+      .then(function () { return gr._buscarReserva("Rua Nestor Guimaraes"); })
+      .then(function (r) {
+              if (r.length) ok(rotulo + " – endereços reserva (OpenRouteService)", "Funcionando.");
+              else falha(rotulo + " – endereços reserva (OpenRouteService)", "Respondeu, mas não achou uma rua de teste de Ponta Grossa.");
+            },
             function (e) {
-              falha("Plano B – rotas (OpenRouteService)", /sem chave/.test(e.message)
+              falha(rotulo + " – endereços reserva (OpenRouteService)", /sem chave/.test(e.message)
                 ? "Não há chave do OpenRouteService no chave.js desta pasta."
-                : "Recusou o pedido: " + e.message);
+                : (e.status === 401 || e.status === 403)
+                  ? "A chave do OpenRouteService no chave.js não vale (apagada ou errada). Crie outra em openrouteservice.org → Dashboard e cole no chave.js."
+                  : "Recusou o pedido: " + e.message);
+            })
+      .then(function () { return gr.rota(centro, uepg); })
+      .then(function () { ok(rotulo + " – rotas (OpenRouteService)", "Funcionando."); },
+            function (e) {
+              var texto;
+              if (/sem chave/.test(e.message)) texto = "Não há chave do OpenRouteService no chave.js desta pasta.";
+              else if (e.status === 401 || e.status === 403) texto = "A chave do OpenRouteService no chave.js não vale (apagada ou errada). Crie outra em openrouteservice.org → Dashboard e cole no chave.js.";
+              else texto = "Recusou o pedido: " + e.message;
+              falha(rotulo + " – rotas (OpenRouteService)", texto);
             })
       .then(function () { return resultados; });
   }

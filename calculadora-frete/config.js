@@ -90,9 +90,12 @@ window.LFM_CONFIG = {
   // ---------- Mapas (normalmente não precisa mexer) ----------
   // As chaves ficam no arquivo chave.js.
   mapas: {
-    // "google" = endereço com número da casa (precisa da chave do Google no chave.js)
-    // "gratis" = OpenStreetMap, sem número da casa
-    provedor: "google",
+    // "google" = acha lojas e o número da casa (precisa da chave do Google no chave.js
+    //            e da ativação paga no Google Cloud)
+    // "gratis" = OpenStreetMap: a pessoa digita a rua e depois o número; lojas quase não aparecem
+    // HOJE: "gratis" (fase de testes). No lançamento: pagar a ativação do Google,
+    // colocar a chave no chave.js, trocar para "google" e abrir o testes.html.
+    provedor: "gratis",
 
     // Plano B: se o Google falhar, usar o mapa gratuito (sem número da casa e sem lojas)?
     // false = NÃO usa: mostra um aviso e um botão para o cliente chamar a LFM no WhatsApp.
@@ -111,6 +114,7 @@ window.LFM_CONFIG = {
 
     gratis: {
       buscaUrl: "https://photon.komoot.io/api/",                                     // sugestões de endereço
+      buscaReservaUrl: "https://api.heigit.org/pelias/v1/autocomplete",              // reserva, se o Photon cair
       rotaUrl:  "https://api.heigit.org/openrouteservice/v2/directions/driving-car", // distância de carro
       regiao: [-51.2, -25.8, -49.4, -24.3],     // só busca nos Campos Gerais (oeste, sul, leste, norte)
     },

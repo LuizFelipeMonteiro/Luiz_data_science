@@ -148,13 +148,15 @@ async function testesInterruptor() {
   var erroOriginal = console.error, avisoOriginal = console.warn;
   console.error = function () {}; console.warn = function () {};     // avisos esperados aqui
   function cfgMapas(mudancas) { return Object.assign(copia(CFG.mapas), mudancas); }
-  var semChave = mapas.criar(cfgMapas({ planoB: false }), { google: "COLE_SUA_CHAVE_GOOGLE_AQUI", ors: "x" });
+  var semChave = mapas.criar(cfgMapas({ provedor: "google", planoB: false }), { google: "COLE_SUA_CHAVE_GOOGLE_AQUI", ors: "x" });
   var e = await semChave.buscar("Rua A").catch(function (x) { return x; });
   ok(semChave.nome === "google" && e && e.semChave, "plano B desligado + sem chave do Google → erro claro (não usa o gratuito)");
-  ok(mapas.criar(cfgMapas({ planoB: true }), { google: "", ors: "x" }).nome === "gratis", "plano B ligado + sem chave → mapa gratuito");
-  ok(mapas.criar(cfgMapas({ planoB: false }), { google: "CHAVE-DE-TESTE-1234567890", ors: "x" }).nome === "google", "plano B desligado + com chave → só Google");
+  ok(mapas.criar(cfgMapas({ provedor: "google", planoB: true }), { google: "", ors: "x" }).nome === "gratis", "plano B ligado + sem chave → mapa gratuito");
+  ok(mapas.criar(cfgMapas({ provedor: "google", planoB: false }), { google: "CHAVE-DE-TESTE-1234567890", ors: "x" }).nome === "google", "plano B desligado + com chave → só Google");
   ok(mapas.criar(cfgMapas({ provedor: "gratis" }), { google: "CHAVE-DE-TESTE-1234567890", ors: "x" }).nome === "gratis", 'provedor "gratis" → só o mapa gratuito');
   ok(CFG.mapas.planoB === false, "config atual: plano B desligado (decisão do Luiz)");
+  ok(CFG.mapas.provedor === "gratis" && mapas.criar(CFG.mapas, { google: "CHAVE-DE-TESTE-1234567890", ors: "x" }).nome === "gratis",
+     "config atual: mapa gratuito na fase de testes (mesmo com chave do Google no chave.js)");
   console.error = erroOriginal; console.warn = avisoOriginal;
 }
 
